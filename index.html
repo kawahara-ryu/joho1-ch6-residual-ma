@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>残差プロットと移動平均の気象観測所 〜時系列平滑化＆3σ外れ値レーダー〜</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=JetBrains+Mono:wght@600;800&family=M+PLUS+Rounded+1c:wght@500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./lego-base.css">
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body class="obs-body">
+    <header class="obs-header">
+        <div class="obs-brand">
+            <span class="obs-badge">高校情報I // 第6章 データ分析・時系列＆残差ラボ</span>
+            <h1>🛰️ 残差プロットと移動平均の気象観測所</h1>
+        </div>
+        <div class="obs-actions">
+            <button type="button" class="btn-obs-tool pink" onclick="examModal.open()">📝 共通テスト演習(6問)</button>
+            <button type="button" class="btn-obs-tool gold" onclick="LegoCalc.toggle()">🧮 電卓</button>
+            <button type="button" class="btn-obs-tool" onclick="scratchpad.toggle()">✏️ メモ</button>
+            <button type="button" class="btn-obs-tool" onclick="toraModal.open()">📘 虎の巻</button>
+            <button type="button" id="btn-audio" class="btn-obs-tool" onclick="toggleAudio()">🔇 消音</button>
+        </div>
+    </header>
+
+    <main class="obs-main">
+        <!-- ==================== タイトル画面 ==================== -->
+        <section id="screen-title" class="screen active">
+            <div class="obs-card">
+                <div class="radar-banner">MIDNIGHT DATA OBSERVATORY // MOVING AVERAGE &amp; RESIDUAL RADAR</div>
+
+                <div class="hero-media-wrap">
+                    <img src="./hero_residual.jpg" alt="チルペンギン気象予報士と脱力ボクバナナ観測助手" class="hero-img">
+                    <div class="hero-ribbon">2026追試＆進研連続直撃｜全4ステージ体験＋図表付き演習6問</div>
+                </div>
+
+                <div class="mutter-box">
+                    <span class="mutter-tag">🐧 チルペンギン予報士＆🍌 ボクバナナ助手のぼやき</span>
+                    <p>「ギザギザ時系列を移動平均でならして、残差3σの外れ値だけ捕まえたらすぐ氷山のコタツに帰るペン…」</p>
+                </div>
+
+                <div class="mission-grid">
+                    <div class="mg-card"><strong>Stage 1：移動平均</strong><span>幅±1/±2/±3日で平滑化＆両端欠損を体感！</span></div>
+                    <div class="mg-card"><strong>Stage 2：残差の計算</strong><span>実測値 − 推定値（符号ミス厳禁）を視覚化！</span></div>
+                    <div class="mg-card"><strong>Stage 3：残差プロット</strong><span>相関 r↑ で水平線に潰れる現象＆3σ異常値！</span></div>
+                    <div class="mg-card"><strong>Stage 4：残差の箱ひげ図</strong><span>平日vs休日で「隠れた第3要因」を暴く！</span></div>
+                </div>
+
+                <button type="button" class="btn-start lego-pulse-guide" onclick="startObs()">📡 気象データ観測を開始するペン！</button>
+            </div>
+        </section>
+
+        <!-- ==================== 体験ラボ画面 ==================== -->
+        <section id="screen-play" class="screen">
+            <nav class="stage-stepper">
+                <button type="button" class="step-pill active" data-st="1" onclick="goStage(1)">1. 移動平均</button>
+                <button type="button" class="step-pill" data-st="2" onclick="goStage(2)">2. 残差の計算</button>
+                <button type="button" class="step-pill" data-st="3" onclick="goStage(3)">3. 残差プロット</button>
+                <button type="button" class="step-pill" data-st="4" onclick="goStage(4)">4. 層別箱ひげ図</button>
+            </nav>
+
+            <!-- STAGE 1: 移動平均ラボ -->
+            <div id="stage-1" class="stage-panel active obs-card">
+                <div class="stage-head">
+                    <h2>📈 Stage 1：時系列データの移動平均（平滑化 ＆ 両端欠損）</h2>
+                    <span class="stage-status" id="st1-status">未完了</span>
+                </div>
+                <div class="mutter-box compact">
+                    <span class="mutter-tag">🐧 チルペンギン予報士の解説</span>
+                    <p id="st1-msg">「下のボタンで移動平均の幅を広げてみて！ギザギザが滑らかになる代わりに、<strong>両端のデータが計算できず欠損する</strong>のが共通テストの超重要ポイントだペン！」</p>
+                </div>
+
+                <div class="ma-controls">
+                    <button type="button" class="ma-btn active" data-w="0" onclick="setMaWindow(0)">生データのみ</button>
+                    <button type="button" class="ma-btn" data-w="1" onclick="setMaWindow(1)">3日移動平均（幅±1日）</button>
+                    <button type="button" class="ma-btn" data-w="2" onclick="setMaWindow(2)">5日移動平均（幅±2日）</button>
+                    <button type="button" class="ma-btn" data-w="3" onclick="setMaWindow(3)">7日移動平均（幅±3日）</button>
+                </div>
+
+                <div class="canvas-wrap">
+                    <canvas id="canvas-ma" width="840" height="320"></canvas>
+                </div>
+                <div id="ma-metrics" class="metric-strip"></div>
+
+                <div class="mini-quiz-box">
+                    <div class="sub-lbl">🎯 検算ミッション（2026追試験型）</div>
+                    <p style="margin:4px 0 8px; font-size:0.86rem;">
+                        日射量データ：6/4＝<strong class="mono">10</strong>、6/5＝<strong class="mono">14</strong>、6/6＝<strong class="mono">18</strong>（MJ/m²）。
+                        このとき <strong>6/5を中心とする3日移動平均（幅±1日）</strong> の値と、全15日間で<strong>計算できず欠損する両端の合計日数</strong>の組み合わせは？
+                    </p>
+                    <div class="quiz-opts">
+                        <button type="button" class="btn-qopt" onclick="answerStage1(true, this)">1. 移動平均 14.0 ／ 欠損 2日（両端1日ずつ）</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage1(false, this)">2. 移動平均 14.0 ／ 欠損 0日（端もそのまま計算）</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage1(false, this)">3. 移動平均 16.0 ／ 欠損 3日</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage1(false, this)">4. 移動平均 12.0 ／ 欠損 2日</button>
+                    </div>
+                    <div id="st1-fb" class="inline-fb"></div>
+                </div>
+
+                <div id="st1-clear-bar" class="stage-clear-bar" style="display:none;">
+                    <span>✅ 移動平均の平滑化と端欠損を完全理解！次は回帰直線と残差の定義へ！</span>
+                    <button type="button" class="btn-next-stage lego-pulse-guide" onclick="goStage(2)">▶ Stage 2（残差の計算）へ</button>
+                </div>
+            </div>
+
+            <!-- STAGE 2: 回帰直線と残差 -->
+            <div id="stage-2" class="stage-panel obs-card">
+                <div class="stage-head">
+                    <h2>📏 Stage 2：回帰直線と「残差 ＝ 実測値 − 推定値」</h2>
+                    <span class="stage-status" id="st2-status">未完了</span>
+                </div>
+                <div class="mutter-box compact">
+                    <span class="mutter-tag">🍌 ボクバナナ助手の注意喚起</span>
+                    <p>「残差は必ず <strong>実測値 − 推定値</strong> だバナ！点をクリックして縦線の長さとプラス・マイナスの向きを確かめてから下の問題に答えて！」</p>
+                </div>
+
+                <div class="s2-grid">
+                    <div class="canvas-wrap">
+                        <canvas id="canvas-reg" width="520" height="320"></canvas>
+                    </div>
+                    <div class="s2-panel">
+                        <div class="sub-lbl">🔍 観測点を選んで残差を解剖（回帰直線 y = 10x − 80）</div>
+                        <div id="s2-point-btns" class="pt-btn-row"></div>
+                        <div id="s2-point-detail" class="pt-detail-box"></div>
+                    </div>
+                </div>
+
+                <div class="mini-quiz-box">
+                    <div class="sub-lbl">🎯 符号ミス撃退ミッション（2026進研9月＆2025プレ型）</div>
+                    <p style="margin:4px 0 8px; font-size:0.86rem;">
+                        回帰直線 <code>推定売上 ＝ 10 × 気温 − 80</code> を用いる。点D（気温 <strong>25℃</strong>）の実際の売上が <strong>156個</strong> だったとき、この日の<strong>残差</strong>はいくつか？
+                    </p>
+                    <div class="quiz-opts">
+                        <button type="button" class="btn-qopt" onclick="answerStage2(true, this)">1. －14 個（実測156 − 推定170）</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage2(false, this)">2. ＋14 個（推定170 − 実測156）</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage2(false, this)">3. ＋25 個（気温そのまま）</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage2(false, this)">4. 0 個（回帰直線上にある）</button>
+                    </div>
+                    <div id="st2-fb" class="inline-fb"></div>
+                </div>
+
+                <div id="st2-clear-bar" class="stage-clear-bar" style="display:none;">
+                    <span>✅ 「実測 − 推定」の順番と符号を完全マスター！次は本番最頻出の残差プロットへ！</span>
+                    <button type="button" class="btn-next-stage lego-pulse-guide" onclick="goStage(3)">▶ Stage 3（残差プロット＆3σ）へ</button>
+                </div>
+            </div>
+
+            <!-- STAGE 3: 残差プロット＆相関スライダー＆3σ外れ値 -->
+            <div id="stage-3" class="stage-panel obs-card">
+                <div class="stage-head">
+                    <h2>🎯 Stage 3：残差プロットの正体（相関 r↑ → 水平線 ＆ 3σ異常値）</h2>
+                    <span class="stage-status" id="st3-status">実験中</span>
+                </div>
+                <div class="mutter-box compact">
+                    <span class="mutter-tag">🐧 チルペンギン予報士の激アツ実験</span>
+                    <p id="st3-msg">「相関係数スライダーを <strong>0.98</strong> まで右に動かしてみて！右の残差プロットが<strong>『どんな形』に潰れるか</strong>自分の目で確かめるペン！」</p>
+                </div>
+
+                <div class="s3-controls">
+                    <div class="slider-card">
+                        <label for="rng-corr">🎚️ 相関係数 r を操作：<strong id="lbl-corr" class="mono" style="color:#10B981;">r = 0.72</strong></label>
+                        <input type="range" id="rng-corr" min="40" max="99" value="72" oninput="updateStage3()">
+                    </div>
+                    <div class="s3-mode-btns">
+                        <button type="button" class="ma-btn active" id="s3-m-linear" onclick="setS3Mode('linear')">📊 正常（ランダム＋外れ値1点）</button>
+                        <button type="button" class="ma-btn" id="s3-m-curve" onclick="setS3Mode('curve')">🌙 罠：曲線データ（U字残差）</button>
+                    </div>
+                </div>
+
+                <div class="dual-canvas-grid">
+                    <div class="canvas-wrap">
+                        <div class="canvas-cap">① 元の散布図 ＆ 回帰直線</div>
+                        <canvas id="canvas-s3-scatter" width="420" height="280"></canvas>
+                    </div>
+                    <div class="canvas-wrap">
+                        <div class="canvas-cap">② 残差プロット（横：推定値 ／ 縦：残差・±3σ帯）</div>
+                        <canvas id="canvas-s3-resid" width="420" height="280"></canvas>
+                    </div>
+                </div>
+
+                <div id="s3-insight" class="metric-strip"></div>
+
+                <div class="mini-quiz-box">
+                    <div class="sub-lbl">🎯 2026進研9月ド直球ミッション（2問連続チェック！）</div>
+                    <p style="margin:4px 0 8px; font-size:0.86rem;">
+                        散布図の相関係数が <strong>1 に限りなく近づく</strong> と、残差プロット（横軸＝推定値、縦軸＝残差）の各点はどの形状に近づくか？また、残差の標準偏差が <code>7.0</code> のとき「3σ超の外れ値」の基準は？
+                    </p>
+                    <div class="quiz-opts">
+                        <button type="button" class="btn-qopt" onclick="answerStage3(true, this)">1. 水平に一直線（残差0付近） ／ 絶対値 21 超</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage3(false, this)">2. 右上がりに一直線 ／ 絶対値 21 超</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage3(false, this)">3. 垂直に一直線 ／ 絶対値 14 超</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage3(false, this)">4. U字カーブを描く ／ 絶対値 7 超</button>
+                    </div>
+                    <div id="st3-fb" class="inline-fb"></div>
+                </div>
+
+                <div id="st3-clear-bar" class="stage-clear-bar" style="display:none;">
+                    <span>✅ 「r↑ → 残差プロットは水平一直線」「3σ異常検知」を完全攻略！ラストStage 4へ！</span>
+                    <button type="button" class="btn-next-stage lego-pulse-guide" onclick="goStage(4)">▶ Stage 4（残差の層別箱ひげ図）へ</button>
+                </div>
+            </div>
+
+            <!-- STAGE 4: 残差の層別箱ひげ図 -->
+            <div id="stage-4" class="stage-panel obs-card">
+                <div class="stage-head">
+                    <h2>📦 Stage 4：残差の層別箱ひげ図（隠れた第3の要因を暴け！）</h2>
+                    <span class="stage-status" id="st4-status">未完了</span>
+                </div>
+                <div class="mutter-box compact">
+                    <span class="mutter-tag">🍌 ボクバナナ助手の最終推理</span>
+                    <p>「気温から予測した売上とのズレ（残差）を、<strong>『平日 vs 休日』『晴れ vs 雨』</strong>で箱ひげ図に分けてみたバナ！予測よりめちゃくちゃ売れてる隠れ要因を見つけるバナ！」</p>
+                </div>
+
+                <div class="ma-controls">
+                    <button type="button" class="ma-btn active" id="s4-b-day" onclick="setBoxGroup('day')">📅 平日 vs 休日 で層別</button>
+                    <button type="button" class="ma-btn" id="s4-b-weather" onclick="setBoxGroup('weather')">☀️ 晴れ vs 雨 で層別</button>
+                </div>
+
+                <div class="canvas-wrap">
+                    <canvas id="canvas-box" width="840" height="270"></canvas>
+                </div>
+
+                <div class="mini-quiz-box">
+                    <div class="sub-lbl">🎯 2025プレ共テ名問ミッション（ひっかけ見抜き！）</div>
+                    <p style="margin:4px 0 8px; font-size:0.86rem;">
+                        この<strong>「残差の箱ひげ図」</strong>から正しく読み取れる考察はどれか？（※縦軸/横軸は「販売数そのもの」ではなく<strong>「残差（実測 − 気温予測）」</strong>であることに注意！）
+                    </p>
+                    <div class="quiz-opts">
+                        <button type="button" class="btn-qopt" onclick="answerStage4(true, this)">1. 休日は残差の箱全体が＋側にあるため、同じ気温なら平日より予測以上に売れやすい傾向がある</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage4(false, this)">2. 休日の残差中央値が大きいので、気温に関係なく休日の絶対販売数は必ず平日より多いと断定できる</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage4(false, this)">3. 雨の日も残差が0付近なので、売上は気温と全く無関係である</button>
+                        <button type="button" class="btn-qopt" onclick="answerStage4(false, this)">4. 残差がマイナスになる日は、その日の販売数が0個未満（マイナス）だったことを示す</button>
+                    </div>
+                    <div id="st4-fb" class="inline-fb"></div>
+                </div>
+
+                <div id="st4-clear-bar" class="stage-clear-bar" style="display:none;">
+                    <span>🏆 残差の層別箱ひげ図まで完全制覇！気象観測所マスター認定へ進もう！</span>
+                    <button type="button" class="btn-next-stage lego-pulse-guide" onclick="showClearScreen()">👑 クリア認定＆合言葉へ！</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== クリア画面 ==================== -->
+        <section id="screen-clear" class="screen">
+            <div class="obs-card">
+                <div class="radar-banner">OBSERVATION COMPLETE // RESIDUAL &amp; MOVING AVERAGE MASTERED</div>
+
+                <div class="hero-media-wrap">
+                    <img src="./clear_residual.jpg" alt="観測所コンプリート（でもコタツで虚無顔）" class="hero-img">
+                </div>
+
+                <div class="mutter-box">
+                    <span class="mutter-tag">👑 チルペンギン＆ボクバナナの終業宣言</span>
+                    <p>「移動平均も残差水平線も3σ異常値も全部読めたペン…クリスタル地球儀より今すぐコタツで14時間寝るペン…」</p>
+                </div>
+
+                <div class="clear-btn-row">
+                    <button type="button" class="btn-obs-tool pink" onclick="examModal.open()">📝 共通テスト実戦演習(6問)に挑戦</button>
+                    <button type="button" class="btn-obs-tool gold" onclick="openCramPoster()">📱 9:16 スマホ直前カンペPNG</button>
+                    <button type="button" class="btn-obs-tool" onclick="restartAll()">🔁 最初から遊ぶ</button>
+                </div>
+
+                <div id="passcode-slot"></div>
+            </div>
+        </section>
+    </main>
+
+    <script src="./lego-audio.js"></script>
+    <script src="./lego-ui.js"></script>
+    <script src="./main.js"></script>
+    <script src="./lego-calc.js"></script>
+</body>
+</html>
